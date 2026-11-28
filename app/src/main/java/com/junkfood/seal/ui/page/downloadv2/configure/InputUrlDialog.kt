@@ -77,6 +77,9 @@ import com.junkfood.seal.ui.page.downloadv2.configure.DownloadDialogViewModel.Ac
 import com.junkfood.seal.ui.theme.ErrorTonalPalettes
 import com.junkfood.seal.util.findURLsFromString
 
+/** 多链接输入的分隔符：半角/全角逗号、顿号、半角/全角分号与换行 */
+private val MULTI_URL_SEPARATOR = Regex("[,，、;；\\s]+")
+
 @Composable
 fun InputUrlPage(
     modifier: Modifier = Modifier,
@@ -263,13 +266,18 @@ private fun InputUrlPageImpl(
             FilledButtonWithIcon(
                 icon = Icons.AutoMirrored.Outlined.ArrowForward,
                 text = stringResource(R.string.proceed),
+                enabled = url.isNotBlank(),
             ) {
-                val urlList = url.split(Regex("[,，\n\r]+")).map { it.trim() }.filter { it.isNotBlank() }
-                onActionPost(Action.ProceedWithURLs(urlList))
+                // 支持一次填入多个链接，用逗号 / 顿号 / 换行分隔即可并发下载
+                val urlList =
+                    url.split(MULTI_URL_SEPARATOR).map { it.trim() }.filter { it.isNotEmpty() }
+                        .distinct()
+                // 只有分隔符没有链接时退回原始输入，避免向下游传递空列表导致崩溃
+                onActionPost(Action.ProceedWithURLs(urlList.ifEmpty { listOf(url) }))
             }
         }
     }
-    // 提示：支持多个链接，用逗号或换行分隔可并发下载
+
     if (showPasteDialog) {
         URLSelectionDialog(
             urlListFromClipboard = urlListFromClipboard,
